@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-18
+
 ### Added
 
 - Documentation for planned macOS support (README macOS sections, the macOS to-do list in AGENTS.md). No Mac binaries are built yet, and nothing has been tested on a Mac.
@@ -50,5 +52,6 @@ First release.
 
 - Windows support has not yet been tested on a real Windows PC, and Android Chrome has not been tested on a device. See "Testing status" in the README.
 
-[Unreleased]: https://github.com/tharindunishal/qrier/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/tharindunishal/qrier/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/tharindunishal/qrier/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/tharindunishal/qrier/releases/tag/v0.1.0
