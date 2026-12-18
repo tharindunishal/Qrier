@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Documentation for planned macOS support (README macOS sections, the macOS to-do list in AGENTS.md). No Mac binaries are built yet, and nothing has been tested on a Mac.
+- `GOOS=darwin go vet ./...` in the pre-commit checks.
+
 ## [0.1.0] - 2026-12-18
 
 First release.

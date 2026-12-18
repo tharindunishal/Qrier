@@ -68,7 +68,30 @@ As of 0.1.0:
 
 - **Tested:** iPhone (iOS Safari) with Ubuntu, covering scanning, single and multi-file uploads, large files, retry, keep-awake and themes.
 - **Not tested:** Windows has never been run on a real Windows PC. The double-click pause, firewall hint, console rendering (cmd, PowerShell, Windows Terminal), √/× marks and closing with the X button are all unverified. Android Chrome and the iOS HEIC→JPEG behaviour described in the README are unverified too.
+- **macOS:** planned; not built for release or tested. The code compiles for darwin/arm64 and darwin/amd64 and passes `GOOS=darwin go vet ./...`, but `make build-all` doesn't produce Mac binaries yet. The maintainer plans to test on both Windows and macOS. See "macOS support (planned)" below.
 - Don't describe untested platforms as working. When the maintainer reports results, update this section and the README's "Testing status".
+
+## macOS support (planned)
+
+Don't start this work until the maintainer asks.
+
+Already fine on macOS:
+
+- `internal/savedir` falls back to `~/Downloads/Qrier` (the XDG lookup is Linux-only).
+- `internal/console/terminal_other.go` (`//go:build !windows`) treats macOS like Linux.
+- `internal/netinfo` already skips `utun*` VPN adapters. `awdl0` and `llw0` normally have no IPv4 address, so they're excluded anyway.
+- Go's linker ad-hoc signs darwin/arm64 binaries, so they can run on Apple Silicon once the user allows them in Gatekeeper.
+
+To do later:
+
+1. Add `darwin/arm64` and `darwin/amd64` to `PLATFORMS` in the Makefile.
+2. `internal/netinfo`: add `"bridge"` to `virtualPrefixes` (macOS Internet Sharing creates `bridge100`). Also improve `ifaceScore`: on macOS, `en0` is usually Wi-Fi, but every `en*` name currently scores as wired Ethernet. Add table-driven tests for both.
+3. `main.go`: a macOS startup hint like the Windows firewall one: "If macOS asks whether qrier may accept incoming network connections, click Allow."
+4. README: replace "macOS (planned)" with real download steps (Gatekeeper **Open Anyway**, `curl`, `go install`, `chmod +x`).
+5. CHANGELOG: add the Mac builds under Added, with a Known issues note until they're tested on a real Mac.
+6. Optional: a GitHub Actions workflow on a `macos-latest` runner that runs `go test`. This is a new feature, so ask first.
+
+Not planned: code signing and notarization (they need a paid Apple Developer account).
 
 ## Hard constraints
 

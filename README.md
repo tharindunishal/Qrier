@@ -42,6 +42,15 @@ Qrier is a small, free program for Linux and Windows. Run it, and it shows a QR 
 
 > Windows support is new and hasn't been tested on a real Windows PC yet. See [Testing status](#testing-status).
 
+### macOS (planned)
+
+There's no ready-made Mac download yet. The code compiles for Apple Silicon (M1 and later) and Intel Macs, but it hasn't been run on a real Mac.
+
+- Until then, you can build it on your Mac yourself: see [Build from source](#build-from-source). A program you build on your own Mac doesn't trigger the "unidentified developer" warning.
+- Sending from an Android phone or iPhone to a Mac works the same as to any other computer: the phone only needs its browser.
+
+See [macOS notes](#macos-notes) for more.
+
 ## How to use
 
 1. Connect your phone and your computer to the same Wi-Fi network.
@@ -66,6 +75,7 @@ The terminal shows each file as it arrives, and a summary after each batch.
 
 - **Linux:** `~/Downloads/Qrier`. If your desktop uses a different or translated Downloads folder (set in `~/.config/user-dirs.dirs`), Qrier uses `Qrier` inside that folder.
 - **Windows:** `C:\Users\<you>\Downloads\Qrier`.
+- **macOS:** `~/Downloads/Qrier`.
 
 Qrier creates the folder if it doesn't exist. File names are kept as they are, except for characters Windows doesn't allow in names, which are removed. Names in any language (Sinhala, Chinese and so on) are kept.
 
@@ -78,6 +88,7 @@ Qrier creates the folder if it doesn't exist. File names are kept as they are, e
 - **VPN:** a VPN on the phone or the computer can send the traffic somewhere else. Turn the VPN off while using Qrier.
 - **Firewall on Windows:** if you clicked "Cancel" when Windows asked about firewall access, Qrier is blocked. Open **Windows Security → Firewall & network protection → Allow an app through firewall**, find Qrier and tick **Private**. Also check that your Wi-Fi is set as a *Private* network, not *Public* (**Settings → Network & internet → Wi-Fi → your network**).
 - **Firewall on Linux:** if `sudo ufw status` says `active`, allow the port: `sudo ufw allow 8765/tcp`.
+- **Firewall on macOS:** if the macOS firewall is on, macOS asks whether `qrier` may accept incoming network connections: click **Allow**. If you clicked **Deny**, open **System Settings → Network → Firewall → Options** and set `qrier` to allow incoming connections.
 
 **Qrier picked the wrong IP address**
 
@@ -87,7 +98,7 @@ If your computer has several network connections (Ethernet and Wi-Fi, virtual ma
 qrier --ip 192.168.1.20
 ```
 
-To see your addresses, run `ip -4 addr` on Linux or `ipconfig` on Windows. Use the one on the same network as your phone, usually starting with `192.168.` or `10.`.
+To see your addresses, run `ip -4 addr` on Linux, `ipconfig` on Windows, or `ipconfig getifaddr en0` on macOS (`en0` is usually the Mac's Wi-Fi). Use the one on the same network as your phone, usually starting with `192.168.` or `10.`.
 
 **The phone says the link is no longer valid, or shows "Forbidden"**
 
@@ -113,14 +124,22 @@ Qrier 0.1.0 has been tested with:
 Not yet tested on real devices:
 
 - **Windows:** the program is built for Windows, and its Windows-specific parts (double-click behaviour, firewall message, console display) are written, but they haven't been run on a Windows PC yet.
+- **macOS:** the code compiles for Macs and passes `go vet`, but there are no Mac release builds yet and it hasn't been run on a Mac. See [macOS notes](#macos-notes).
 - **Android (Chrome).**
 - **Photo conversion on iPhone** (see Known behaviour).
 
 If you try Qrier on one of these, please open an issue and say how it went.
 
+### macOS notes
+
+- **Already Mac-friendly:** the save folder (`~/Downloads/Qrier`) and the terminal progress display already work the way they should on macOS.
+- **Gatekeeper warning:** macOS blocks unsigned downloads the first time you open them. Open the file once, then go to **System Settings → Privacy & Security** and click **Open Anyway** next to the message about `qrier`. On recent macOS versions, right-click → **Open** no longer gets around this. Removing the warning needs code signing and notarization, which require a paid Apple Developer account.
+- **Ways to avoid the warning:** files downloaded with `curl` aren't flagged, programs you build on your own Mac aren't either, and if you have Go installed you can run `go install github.com/tharindunishal/qrier@latest`.
+- **Internet Sharing:** if Internet Sharing is on, macOS adds a `bridge100` network adapter with a private address, and Qrier might pick it by mistake. Check the address in the QR code, and use `--ip` if it's wrong (see [Troubleshooting](#troubleshooting)).
+
 ## Build from source
 
-You need [Go](https://go.dev/dl/) (latest stable) and `make`. On Ubuntu, install `make` with `sudo apt install make`.
+You need [Go](https://go.dev/dl/) (latest stable) and `make`. On Ubuntu, install `make` with `sudo apt install make`. On macOS, `make` comes with Apple's Command Line Tools: install them with `xcode-select --install`. There, `make build` builds `./qrier` for that Mac.
 
 ```sh
 git clone https://github.com/tharindunishal/qrier.git
