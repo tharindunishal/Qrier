@@ -19,6 +19,12 @@
 
     <div id="alert" class="alert" role="alert" hidden></div>
 
+    <!-- Shown while uploading. Also the fallback where the browser can't warn before leaving (iOS Safari). -->
+    <div id="keep-open" class="banner" role="status" hidden>
+      <strong>Keep this screen open until the upload finishes.</strong>
+      Don't lock your phone or switch apps.
+    </div>
+
     <!-- Overall progress while sending. -->
     <section id="overall" class="card" hidden>
       <div class="row">
@@ -51,6 +57,7 @@
       <button type="button" id="send" class="button primary">Send</button>
     </div>
   </main>
+  <script src="keepawake.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

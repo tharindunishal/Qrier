@@ -25,7 +25,8 @@ internal/filename/    filename sanitizing and no-overwrite (collision) naming
 internal/server/      HTTP server, token check, upload handler (stream to .part, rename)
 internal/console/     terminal QR code, receive progress lines, Windows console helpers
 internal/units/       human-readable byte sizes (same rules as the page's JS)
-web/                  frontend (HTML, CSS, vanilla JS), embedded with go:embed
+web/static/           frontend (HTML, CSS, vanilla JS, keep-awake video), embedded with go:embed
+web/third_party/      licenses of vendored third-party files (not served)
 Makefile              run, build, build-all, test
 ```
 
@@ -33,6 +34,8 @@ Makefile              run, build, build-all, test
 - URLs are `http://<ip>:<port>/<token>/...`. The page uses relative URLs only, so every request carries the token. Requests without it get a plain `403 Forbidden`.
 - Each upload is one request: `POST /<token>/upload?name=<URL-encoded>&size=<bytes>` with the raw file bytes as the body. The server streams the body through a 256 KiB buffer into `<name>.<random>.part` in the save folder (`os.CreateTemp`). If the byte count matches `size`, it reserves the final name with `O_CREATE|O_EXCL` (trying `name (1)`, `name (2)`, ...) and renames the `.part` file onto it. Otherwise it deletes the `.part` file. Success returns `{"savedAs": "<final name>"}`.
 - The page tags uploads with `batch=<random id>&index=<i>&total=<n>`. When a run (one tap of Send or Retry) ends, it calls `POST /<token>/batch-done?batch=<id>&total=<n>`, and the terminal prints the batch summary.
+- Keep-awake (`web/static/keepawake.js`): Wake Lock needs HTTPS, so the page plays a tiny hidden video while uploading. The video has a silent audio track, is **not** muted, and loops by seeking back rather than with the `loop` attribute. Muted or `loop` videos don't keep the screen on in Android Chrome or iOS Safari. `play()` must first be called inside a tap handler (iOS).
+- The server sets `Content-Type` explicitly for the page's file types (`contentTypes` in `server.go`); don't rely on the OS MIME table.
 - The server reports progress through the `server.Reporter` / `server.Transfer` interfaces; `main.go` adapts `console.Progress` to them.
 - On Ctrl+C, `main` calls `Handler.BeginShutdown`, closes all connections (which makes running uploads fail and delete their `.part` files) and waits for them with `Handler.WaitUploads`.
 

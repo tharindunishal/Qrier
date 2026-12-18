@@ -94,3 +94,4 @@ Issues and pull requests are welcome. Please open an issue to discuss new featur
 ## Credits
 
 - [rsc.io/qr](https://github.com/rsc/qr) by Russ Cox (BSD 3-Clause license): QR code encoding.
+- [NoSleep.js](https://github.com/richtr/NoSleep.js) by Rich Tibbett (MIT license): Qrier's keep-awake video (`web/static/keepawake.mp4`) is NoSleep.js's tiny silent video, and the technique follows its approach. The license is in [web/third_party/NoSleep.js-LICENSE](web/third_party/NoSleep.js-LICENSE).

@@ -14,11 +14,13 @@ const testToken = "abcdefghjkmn"
 
 // testFS is an in-memory file system standing in for the embedded web files.
 var testFS = fstest.MapFS{
-	"index.html":  {Data: []byte("<h1>Qrier</h1>")},
-	"app.css":     {Data: []byte("body{}")},
-	"sub/x.js":    {Data: []byte("x")},
-	"../secret":   {Data: []byte("nope")}, // can't be reached via a valid path
-	"secret.html": {Data: []byte("only reachable with the token")},
+	"index.html":    {Data: []byte("<h1>Qrier</h1>")},
+	"app.css":       {Data: []byte("body{}")},
+	"app.js":        {Data: []byte("1")},
+	"keepawake.mp4": {Data: []byte("\x00\x01\x02\x03")},
+	"sub/x.js":      {Data: []byte("x")},
+	"../secret":     {Data: []byte("nope")}, // can't be reached via a valid path
+	"secret.html":   {Data: []byte("only reachable with the token")},
 }
 
 // do sends a request with a raw path. httptest.NewRequest doesn't clean
@@ -75,9 +77,26 @@ func TestServesPageWithToken(t *testing.T) {
 		t.Error("missing Referrer-Policy")
 	}
 
-	res = do(t, "GET", "/"+testToken+"/app.css")
-	if res.StatusCode != 200 || !strings.HasPrefix(res.Header.Get("Content-Type"), "text/css") {
-		t.Errorf("app.css: %d %s", res.StatusCode, res.Header.Get("Content-Type"))
+	for name, want := range map[string]string{
+		"app.css":       "text/css; charset=utf-8",
+		"app.js":        "text/javascript; charset=utf-8",
+		"keepawake.mp4": "video/mp4",
+	} {
+		res = do(t, "GET", "/"+testToken+"/"+name)
+		if res.StatusCode != 200 || res.Header.Get("Content-Type") != want {
+			t.Errorf("%s: %d %q, want %q", name, res.StatusCode, res.Header.Get("Content-Type"), want)
+		}
+	}
+}
+
+func TestVideoRangeRequest(t *testing.T) {
+	// iOS Safari fetches videos in pieces with Range requests.
+	req := httptest.NewRequest("GET", "/"+testToken+"/keepawake.mp4", nil)
+	req.Header.Set("Range", "bytes=0-1")
+	rec := httptest.NewRecorder()
+	NewHandler(Config{Token: testToken, Static: testFS, SaveDir: t.TempDir()}).ServeHTTP(rec, req)
+	if rec.Code != http.StatusPartialContent || rec.Body.String() != "\x00\x01" {
+		t.Errorf("got %d %q, want 206 with the first 2 bytes", rec.Code, rec.Body.String())
 	}
 }
 

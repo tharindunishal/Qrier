@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Upload page: pick several files, remove or add more, then send them one at a time with per-file and overall progress ("File 3 of 10 · 47%"), current speed and clear error messages.
 - Retry for each failed file and "Retry all failed"; a completion screen with "Send more".
 - Warning before leaving or reloading the page while files are uploading (where the browser supports it).
+- Keeps the phone's screen on while uploading (hidden silent video, no HTTPS needed), and shows a "Keep this screen open" banner.
 - Terminal summary after each batch (files, total size, time taken) and for the whole session on Ctrl+C.
 - Uploads stream straight to a `.part` file, which is renamed only when the byte count matches the declared size and deleted on any failure.
 - Filename sanitizing (path parts, control and Windows-forbidden characters, reserved names, length limit), keeping Unicode names.

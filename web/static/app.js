@@ -16,6 +16,7 @@
     actions: $('actions'),
     send: $('send'),
     alert: $('alert'),
+    keepOpen: $('keep-open'),
     overall: $('overall'),
     overallText: $('overall-text'),
     overallSpeed: $('overall-speed'),
@@ -89,7 +90,10 @@
 
   // ---- Uploading ----
 
+  // Always called straight from a button tap: iOS only lets the
+  // keep-awake video start during a user gesture.
   function startRun(runItems) {
+    KeepAwake.start();
     hideAlert();
     for (const it of runItems) {
       it.status = 'waiting';
@@ -195,6 +199,7 @@
     end.send();
 
     run = null;
+    KeepAwake.stop();
     state = 'finished';
     render();
   }
@@ -227,6 +232,7 @@
     el.pickText.textContent = items.length ? 'Add more files' : 'Choose files';
     el.actions.hidden = !picking || items.length === 0;
     el.overall.hidden = state !== 'sending';
+    el.keepOpen.hidden = state !== 'sending';
     el.done.hidden = state !== 'finished';
 
     if (picking && items.length) {

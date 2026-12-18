@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"path"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -152,7 +153,21 @@ func (h *Handler) serveStatic(w http.ResponseWriter, r *http.Request, name strin
 		http.Error(w, "Internal error", http.StatusInternalServerError)
 		return
 	}
+	if ct, ok := contentTypes[path.Ext(name)]; ok {
+		w.Header().Set("Content-Type", ct)
+	}
 	http.ServeContent(w, r, name, info.ModTime(), rs)
+}
+
+// contentTypes for the page's own files. Go would otherwise ask the OS,
+// and some Windows setups map ".js" to text/plain, which browsers refuse
+// to run (we send nosniff). Go's own table has no ".mp4" at all.
+var contentTypes = map[string]string{
+	".html": "text/html; charset=utf-8",
+	".css":  "text/css; charset=utf-8",
+	".js":   "text/javascript; charset=utf-8",
+	".svg":  "image/svg+xml",
+	".mp4":  "video/mp4",
 }
 
 // forbidden answers any request without a valid token. It's the same for
