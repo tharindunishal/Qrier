@@ -51,7 +51,7 @@ Qrier is a small, free program for Linux and Windows. Run it, scan the QR code i
 
 | Flag | Meaning |
 | --- | --- |
-| `--port <n>` | Port to listen on. Default `8765`; if it's busy, Qrier tries the next ports. |
+| `--port <n>` | Port to listen on. Without this flag Qrier starts at `8765` and tries the next ports if it's busy; with it, Qrier uses exactly that port or stops with an error. |
 | `--ip <address>` | The computer's IP address to put in the QR code, if Qrier picks the wrong one. |
 | `--version` | Print the version and exit. |
 | `--help` | Show help. |
@@ -93,4 +93,4 @@ Issues and pull requests are welcome. Please open an issue to discuss new featur
 
 ## Credits
 
-*Third-party code will be credited here.*
+- [rsc.io/qr](https://github.com/rsc/qr) by Russ Cox (BSD 3-Clause license): QR code encoding.

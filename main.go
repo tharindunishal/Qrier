@@ -5,10 +5,26 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/netip"
 	"os"
+	"os/signal"
+	"strconv"
+	"syscall"
+	"time"
+
+	"github.com/tharindunishal/qrier/internal/console"
+	"github.com/tharindunishal/qrier/internal/netinfo"
+	"github.com/tharindunishal/qrier/internal/savedir"
+	"github.com/tharindunishal/qrier/internal/server"
+	"github.com/tharindunishal/qrier/internal/token"
+	"github.com/tharindunishal/qrier/web"
 )
 
 // version is replaced at build time by the Makefile:
@@ -43,7 +59,7 @@ func run(args []string) error {
 	// both -port and --port, so the README can document the double-dash form.
 	fs := flag.NewFlagSet("qrier", flag.ContinueOnError)
 	port := fs.Int("port", defaultPort, "port to listen on (tries the next ports if busy)")
-	ip := fs.String("ip", "", "LAN IP address to put in the QR code (auto-detected if empty)")
+	ipFlag := fs.String("ip", "", "LAN IP address to put in the QR code (auto-detected if empty)")
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	fs.Usage = func() { printUsage(fs) }
 
@@ -62,10 +78,120 @@ func run(args []string) error {
 		return nil
 	}
 
-	// The server is built in step 2. For now, just echo the settings.
-	fmt.Printf("Qrier %s\n", version)
-	fmt.Printf("port=%d ip=%q (server not implemented yet)\n", *port, *ip)
+	// fs.Visit calls the function for each flag the user actually set. If
+	// they chose a port, use exactly that one; only the default falls back
+	// to the next free port.
+	portSet := false
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "port" {
+			portSet = true
+		}
+	})
+	if *port < 1 || *port > 65535 {
+		return fmt.Errorf("--port must be between 1 and 65535, not %d", *port)
+	}
+
+	host, others, err := chooseIP(*ipFlag)
+	if err != nil {
+		return err
+	}
+	saveDir, err := savedir.Ensure()
+	if err != nil {
+		return err
+	}
+	ln, actualPort, err := server.Listen(*port, !portSet)
+	if err != nil {
+		return err
+	}
+	defer ln.Close()
+
+	tok := token.New()
+	url := "http://" + net.JoinHostPort(host, strconv.Itoa(actualPort)) + "/" + tok + "/"
+
+	printBanner(os.Stdout, url, saveDir, *port, actualPort, others)
+
+	srv := server.NewHTTPServer(server.NewHandler(tok, web.Files()))
+
+	// NotifyContext returns a context that is "cancelled" when Ctrl+C (or a
+	// termination signal) arrives. A context is Go's standard way to tell
+	// running work to stop.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	// Serve blocks until the server stops, so it runs in a goroutine (a
+	// lightweight thread started with `go`). It reports back through a
+	// channel, a typed pipe between goroutines.
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- srv.Serve(ln) }()
+
+	// select waits for whichever happens first.
+	select {
+	case err := <-serveErr:
+		return fmt.Errorf("server stopped: %w", err)
+	case <-ctx.Done():
+	}
+
+	fmt.Println("\nStopping…")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		_ = srv.Close() // didn't finish in time: drop the remaining connections
+	}
+	if err := <-serveErr; err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
 	return nil
+}
+
+// chooseIP returns the address to put in the URL, plus any other candidate
+// addresses to mention in case the first guess is wrong.
+func chooseIP(flagIP string) (string, []netinfo.Candidate, error) {
+	if flagIP != "" {
+		addr, err := netip.ParseAddr(flagIP)
+		if err != nil || !addr.Is4() {
+			return "", nil, fmt.Errorf("--ip %q is not an IPv4 address like 192.168.1.20", flagIP)
+		}
+		return addr.String(), nil, nil
+	}
+
+	cands, err := netinfo.Detect()
+	if err != nil {
+		return "", nil, fmt.Errorf("list network interfaces: %w", err)
+	}
+	if len(cands) == 0 {
+		return "", nil, errors.New("no Wi-Fi or Ethernet network address found.\n" +
+			"Connect this computer to the same Wi-Fi network as your phone, or pass --ip <address>")
+	}
+	return cands[0].Addr.String(), cands[1:], nil
+}
+
+func printBanner(out io.Writer, url, saveDir string, wantPort, gotPort int, others []netinfo.Candidate) {
+	fmt.Fprintf(out, "\nQrier %s\n\n", version)
+
+	// SupportsANSI only makes sense for a real file such as os.Stdout. The
+	// "comma ok" type assertion checks whether out is one.
+	colour := false
+	if f, ok := out.(*os.File); ok {
+		colour = console.SupportsANSI(f)
+	}
+	if err := console.WriteQR(out, url, colour); err != nil {
+		fmt.Fprintln(out, "  (could not draw the QR code:", err, ")")
+	}
+
+	fmt.Fprintf(out, "\n  %s\n\n", url)
+	if gotPort != wantPort {
+		fmt.Fprintf(out, "Port %d was busy, so Qrier is using port %d.\n", wantPort, gotPort)
+	}
+	if len(others) > 0 {
+		fmt.Fprintln(out, "This computer has other network addresses too:")
+		for _, c := range others {
+			fmt.Fprintf(out, "  %s (%s)\n", c.Addr, c.Iface)
+		}
+		fmt.Fprintf(out, "If your phone can't connect, try one of them, e.g.: qrier --ip %s\n", others[0].Addr)
+		fmt.Fprintln(out)
+	}
+	fmt.Fprintf(out, "Saving files to: %s\n", saveDir)
+	fmt.Fprintln(out, "Press Ctrl+C to stop.")
 }
 
 func printUsage(fs *flag.FlagSet) {
