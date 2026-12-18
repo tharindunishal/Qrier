@@ -150,6 +150,7 @@ func run(args []string) error {
 	if !handler.WaitUploads(5 * time.Second) {
 		progress.Println("Some uploads did not stop in time; check the save folder for .part files.")
 	}
+	progress.Summary()
 	if err := <-serveErr; err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
@@ -164,9 +165,11 @@ func run(args []string) error {
 // one to the other. It keeps the console package independent of the server.
 type reporter struct{ p *console.Progress }
 
-func (r reporter) Start(name string, size int64) server.Transfer {
-	return r.p.Start(name, size)
+func (r reporter) Start(name string, size int64, b server.Batch) server.Transfer {
+	return r.p.Start(name, size, console.Batch{ID: b.ID, Index: b.Index, Total: b.Total})
 }
+
+func (r reporter) EndBatch(id string, total int) { r.p.EndBatch(id, total) }
 
 // chooseIP returns the address to put in the URL, plus any other candidate
 // addresses to mention in case the first guess is wrong.

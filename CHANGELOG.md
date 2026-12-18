@@ -16,7 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Random 12-character access token in the URL; every request without it gets a plain 403.
 - QR code in the terminal, drawn black-on-white with a quiet zone so it scans in light and dark themes.
 - Save folder `Downloads/Qrier` (XDG download folder on Linux), created on startup.
-- Single-file upload from the phone page, with progress, speed and clear error messages.
+- Upload page: pick several files, remove or add more, then send them one at a time with per-file and overall progress ("File 3 of 10 · 47%"), current speed and clear error messages.
+- Retry for each failed file and "Retry all failed"; a completion screen with "Send more".
+- Warning before leaving or reloading the page while files are uploading (where the browser supports it).
+- Terminal summary after each batch (files, total size, time taken) and for the whole session on Ctrl+C.
 - Uploads stream straight to a `.part` file, which is renamed only when the byte count matches the declared size and deleted on any failure.
 - Filename sanitizing (path parts, control and Windows-forbidden characters, reserved names, length limit), keeping Unicode names.
 - No overwriting: existing names get ` (1)`, ` (2)` and so on, reserved race-safely.

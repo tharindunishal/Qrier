@@ -95,6 +95,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/"+h.cfg.Token+"/", http.StatusFound)
 	case rest == "upload":
 		h.handleUpload(w, r)
+	case rest == "batch-done":
+		h.handleBatchDone(w, r)
 	default:
 		h.serveStatic(w, r, rest)
 	}

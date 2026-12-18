@@ -47,7 +47,7 @@ func TestProgressLiveThrottlesAndFinishes(t *testing.T) {
 	p := NewProgress(&sb, true)
 	p.now = clock.now
 
-	tr := p.Start("video.mp4", 10_000_000)
+	tr := p.Start("video.mp4", 10_000_000, Batch{})
 	draws := strings.Count(sb.String(), "\r")
 
 	// 100 quick updates within 100 ms: no redraws (throttled).
@@ -76,7 +76,7 @@ func TestProgressLiveThrottlesAndFinishes(t *testing.T) {
 func TestProgressPlain(t *testing.T) {
 	var sb strings.Builder
 	p := NewProgress(&sb, false)
-	tr := p.Start("a.txt", 3)
+	tr := p.Start("a.txt", 3, Batch{})
 	tr.Progress(3)
 	tr.Fail("connection lost")
 	out := sb.String()
@@ -85,5 +85,61 @@ func TestProgressPlain(t *testing.T) {
 	}
 	if !strings.Contains(out, "Receiving a.txt") || !strings.Contains(out, "✗ a.txt  3 B  failed (connection lost)") {
 		t.Errorf("unexpected output: %q", out)
+	}
+}
+
+func TestBatchAndSessionSummary(t *testing.T) {
+	var sb strings.Builder
+	clock := &fakeClock{t: time.Unix(1_000_000, 0)}
+	p := NewProgress(&sb, false)
+	p.now = clock.now
+
+	// A batch of 3: two succeed, one fails.
+	for i, ok := range []bool{true, false, true} {
+		tr := p.Start("f.jpg", 2_000_000, Batch{ID: "b1", Index: i + 1, Total: 3})
+		clock.advance(10 * time.Second)
+		if ok {
+			tr.Done("f.jpg")
+		} else {
+			tr.Fail("connection lost")
+		}
+	}
+	if strings.Contains(sb.String(), "──") {
+		t.Fatalf("summary printed before the batch ended:\n%s", sb.String())
+	}
+	p.EndBatch("b1", 3)
+	if !strings.Contains(sb.String(), "── 2 of 3 files received · 4.0 MB · 30s · 1 failed ──") {
+		t.Errorf("missing batch summary:\n%s", sb.String())
+	}
+
+	// A batch where the last file never reached the server: the page's
+	// count decides, so the missing file shows as failed.
+	sb.Reset()
+	p.Start("h.jpg", 1000, Batch{ID: "b3", Index: 1, Total: 2}).Done("h.jpg")
+	p.EndBatch("b3", 2)
+	if !strings.Contains(sb.String(), "── 1 of 2 files received · 1.0 KB · <1s · 1 failed ──") {
+		t.Errorf("missing summary for incomplete batch:\n%s", sb.String())
+	}
+
+	// A one-file batch gets no extra summary line.
+	sb.Reset()
+	p.Start("g.jpg", 1000, Batch{ID: "b2", Index: 1, Total: 1}).Done("g.jpg")
+	p.EndBatch("b2", 1)
+	if strings.Contains(sb.String(), "──") {
+		t.Errorf("unexpected summary for a single file:\n%s", sb.String())
+	}
+
+	sb.Reset()
+	p.Summary()
+	if got := sb.String(); got != "Received 4 files (4.0 MB) this session. 1 upload failed.\n" {
+		t.Errorf("session summary: %q", got)
+	}
+}
+
+func TestSummaryNothingReceived(t *testing.T) {
+	var sb strings.Builder
+	NewProgress(&sb, true).Summary()
+	if sb.String() != "No files received.\n" {
+		t.Errorf("got %q", sb.String())
 	}
 }

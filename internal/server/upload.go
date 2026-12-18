@@ -7,9 +7,11 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/tharindunishal/qrier/internal/filename"
 	"github.com/tharindunishal/qrier/internal/units"
@@ -18,7 +20,39 @@ import (
 // Reporter is told about each upload so it can show progress. The console
 // package provides the terminal version.
 type Reporter interface {
-	Start(name string, size int64) Transfer
+	Start(name string, size int64, batch Batch) Transfer
+	// EndBatch is called when the page says a batch is over: every file in
+	// it was either sent or given up on.
+	EndBatch(id string, total int)
+}
+
+// Batch says where an upload sits in a group of files the user sent with
+// one tap: Index (1-based) of Total. The page makes up the ID. It's the
+// zero value Batch{} if the request didn't include valid batch details.
+type Batch struct {
+	ID           string
+	Index, Total int
+}
+
+// maxBatchTotal caps the file count a page can claim, to keep numbers sane.
+const maxBatchTotal = 100_000
+
+// parseBatch reads batch, index and total from the query. Anything odd
+// gives Batch{}: batch details only affect the terminal summary, so a bad
+// value is no reason to reject the upload.
+func parseBatch(q url.Values) Batch {
+	id := q.Get("batch")
+	if id == "" || len(id) > 32 || strings.IndexFunc(id, func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9')
+	}) >= 0 {
+		return Batch{}
+	}
+	index, err1 := strconv.Atoi(q.Get("index"))
+	total, err2 := strconv.Atoi(q.Get("total"))
+	if err1 != nil || err2 != nil || total < 1 || total > maxBatchTotal || index < 1 || index > total {
+		return Batch{}
+	}
+	return Batch{ID: id, Index: index, Total: total}
 }
 
 // Transfer receives the events of one upload. Progress is called often
@@ -34,10 +68,11 @@ type Transfer interface {
 type nopReporter struct{}
 type nopTransfer struct{}
 
-func (nopReporter) Start(string, int64) Transfer { return nopTransfer{} }
-func (nopTransfer) Progress(int64)               {}
-func (nopTransfer) Done(string)                  {}
-func (nopTransfer) Fail(string)                  {}
+func (nopReporter) Start(string, int64, Batch) Transfer { return nopTransfer{} }
+func (nopReporter) EndBatch(string, int)                {}
+func (nopTransfer) Progress(int64)                      {}
+func (nopTransfer) Done(string)                         {}
+func (nopTransfer) Fail(string)                         {}
 
 // copyBufferSize is how much is read from the network and written to disk
 // at a time. Memory use per upload stays at this size, whatever the file size.
@@ -52,7 +87,7 @@ var (
 
 // handleUpload receives one file. The request is
 //
-//	POST /<token>/upload?name=<URL-encoded name>&size=<bytes>
+//	POST /<token>/upload?name=<URL-encoded name>&size=<bytes>[&batch=<id>&index=<i>&total=<n>]
 //
 // with the raw file bytes as the body (not a multipart form).
 func (h *Handler) handleUpload(w http.ResponseWriter, r *http.Request) {
@@ -82,7 +117,7 @@ func (h *Handler) handleUpload(w http.ResponseWriter, r *http.Request) {
 	defer h.uploads.Done()
 
 	name := filename.Sanitize(q.Get("name"))
-	t := h.cfg.Reporter.Start(name, size)
+	t := h.cfg.Reporter.Start(name, size, parseBatch(q))
 
 	savedAs, err := receive(h.cfg.SaveDir, name, size, r.Body, t.Progress)
 	if err != nil {
@@ -103,6 +138,29 @@ func (h *Handler) handleUpload(w http.ResponseWriter, r *http.Request) {
 	t.Done(savedAs)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{"savedAs": savedAs})
+}
+
+// handleBatchDone is called by the page when it has finished a batch:
+//
+//	POST /<token>/batch-done?batch=<id>&total=<n>
+//
+// The page knows best when a batch is over, since some of its files may
+// never have reached the server.
+func (h *Handler) handleBatchDone(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", "POST")
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	q := r.URL.Query()
+	q.Set("index", q.Get("total")) // reuse parseBatch's checks
+	b := parseBatch(q)
+	if b.ID == "" {
+		http.Error(w, "Missing or invalid batch", http.StatusBadRequest)
+		return
+	}
+	h.cfg.Reporter.EndBatch(b.ID, b.Total)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // receive streams body into a temporary .part file in dir, then gives it

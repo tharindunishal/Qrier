@@ -256,3 +256,73 @@ func TestUploadRejectedWhileStopping(t *testing.T) {
 		t.Errorf("status %d, want 503", rec.Code)
 	}
 }
+
+func TestParseBatch(t *testing.T) {
+	tests := []struct {
+		query string
+		want  Batch
+	}{
+		{"batch=abc123&index=3&total=10", Batch{"abc123", 3, 10}},
+		{"batch=abc123&index=1&total=1", Batch{"abc123", 1, 1}},
+		{"", Batch{}},
+		{"batch=abc123&index=0&total=10", Batch{}},   // index is 1-based
+		{"batch=abc123&index=11&total=10", Batch{}},  // past the end
+		{"batch=abc123&index=1&total=0", Batch{}},    // empty batch
+		{"batch=abc123&index=1", Batch{}},            // no total
+		{"batch=a%20b&index=1&total=2", Batch{}},     // space in ID
+		{"batch=%1b%5b2J&index=1&total=2", Batch{}},  // terminal escape codes in ID
+		{"batch=abc&index=1&total=9999999", Batch{}}, // implausibly many
+		{"batch=" + strings.Repeat("a", 33) + "&index=1&total=2", Batch{}},
+	}
+	for _, tt := range tests {
+		q, _ := url.ParseQuery(tt.query)
+		if got := parseBatch(q); got != tt.want {
+			t.Errorf("parseBatch(%q) = %+v, want %+v", tt.query, got, tt.want)
+		}
+	}
+}
+
+// recordingReporter remembers EndBatch calls.
+type recordingReporter struct {
+	nopReporter
+	ended []Batch
+}
+
+// This method "overrides" the one from the embedded nopReporter: Go has
+// no inheritance, but an embedded type's methods are promoted unless the
+// outer type defines its own.
+func (r *recordingReporter) EndBatch(id string, total int) {
+	r.ended = append(r.ended, Batch{ID: id, Total: total})
+}
+
+func TestBatchDone(t *testing.T) {
+	rep := &recordingReporter{}
+	h := NewHandler(Config{Token: testToken, Static: testFS, SaveDir: t.TempDir(), Reporter: rep})
+	tests := []struct {
+		method, query string
+		want          int
+	}{
+		{"POST", "batch=abc&total=3", 204},
+		{"GET", "batch=abc&total=3", 405},
+		{"POST", "batch=abc", 400},
+		{"POST", "batch=a-b&total=3", 400},
+		{"POST", "total=3", 400},
+	}
+	for _, tt := range tests {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(tt.method, "/"+testToken+"/batch-done?"+tt.query, nil))
+		if rec.Code != tt.want {
+			t.Errorf("%s %s: status %d, want %d", tt.method, tt.query, rec.Code, tt.want)
+		}
+	}
+	if len(rep.ended) != 1 || rep.ended[0] != (Batch{ID: "abc", Total: 3}) {
+		t.Errorf("EndBatch calls: %+v", rep.ended)
+	}
+
+	// Without the token it's the usual 403.
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest("POST", "/batch-done?batch=abc&total=3", nil))
+	if rec.Code != 403 {
+		t.Errorf("no token: status %d", rec.Code)
+	}
+}

@@ -6,6 +6,8 @@
   <meta name="color-scheme" content="light dark">
   <meta name="referrer" content="no-referrer">
   <title>Qrier</title>
+  <!-- Relative icon path: the browser's default /favicon.ico has no token and would get a 403. -->
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -17,22 +19,37 @@
 
     <div id="alert" class="alert" role="alert" hidden></div>
 
-    <!-- No "accept" attribute: iOS then offers Photo Library, Take Photo and Choose File. -->
-    <label class="button secondary picker" id="pick-label">
-      <input type="file" id="file" class="visually-hidden">
-      <span id="pick-text">Choose a file</span>
-    </label>
-
-    <section id="item" class="item" hidden>
-      <div class="item-row">
-        <span id="item-name" class="item-name"></span>
-        <span id="item-size" class="item-size muted"></span>
+    <!-- Overall progress while sending. -->
+    <section id="overall" class="card" hidden>
+      <div class="row">
+        <strong id="overall-text" class="grow"></strong>
+        <span id="overall-speed" class="muted small"></span>
       </div>
-      <div class="bar" aria-hidden="true"><div id="item-fill" class="fill"></div></div>
-      <div id="item-status" class="item-status muted" aria-live="polite"></div>
+      <div class="bar" aria-hidden="true"><div id="overall-fill" class="fill"></div></div>
     </section>
 
-    <button type="button" id="send" class="button primary" disabled>Send</button>
+    <!-- Completion screen. -->
+    <section id="done" class="card complete" hidden>
+      <div id="done-icon" class="done-icon" aria-hidden="true">✓</div>
+      <h2 id="done-title"></h2>
+      <p id="done-detail" class="muted"></p>
+      <div class="stack">
+        <button type="button" id="retry-all" class="button secondary" hidden>Retry all failed</button>
+        <button type="button" id="send-more" class="button primary">Send more</button>
+      </div>
+    </section>
+
+    <!-- No "accept" attribute: iOS then offers Photo Library, Take Photo and Choose File. -->
+    <label id="pick" class="button secondary picker">
+      <input type="file" id="file" class="visually-hidden" multiple>
+      <span id="pick-text">Choose files</span>
+    </label>
+
+    <ul id="list" class="list"></ul>
+
+    <div id="actions" class="actions" hidden>
+      <button type="button" id="send" class="button primary">Send</button>
+    </div>
   </main>
   <script src="app.js"></script>
 </body>

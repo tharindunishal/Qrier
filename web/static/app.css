@@ -88,26 +88,84 @@ header p { margin: 0.25rem 0 0; }
   font-weight: 500;
 }
 
+.small { font-size: 0.88rem; }
+.grow { flex: 1; min-width: 0; }
+.row { display: flex; gap: 0.75rem; align-items: center; }
+.stack { display: flex; flex-direction: column; gap: 0.6rem; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 0.85rem;
+  padding: 0.9rem 1rem;
+}
+
+/* Completion screen */
+.complete { text-align: center; padding: 1.5rem 1rem 1rem; }
+.complete h2 { margin: 0.5rem 0 0.25rem; font-size: 1.3rem; }
+.complete p { margin: 0 0 1.25rem; }
+.done-icon {
+  width: 3.25rem; height: 3.25rem;
+  margin: 0 auto;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.7rem; font-weight: 700;
+  color: #fff;
+}
+.done-icon.ok { background: var(--ok); }
+.done-icon.err { background: var(--err); }
+
+/* File list */
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
 .item {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 0.85rem;
-  padding: 0.85rem 1rem;
+  padding: 0.7rem 0.6rem 0.7rem 1rem;
 }
-.item-row { display: flex; gap: 0.75rem; align-items: baseline; }
 .item-name {
-  flex: 1;
-  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 500;
 }
-.item-size { flex: none; font-size: 0.9rem; }
-.item-status { font-size: 0.9rem; margin-top: 0.35rem; }
-.item-status.ok { color: var(--ok); }
-.item-status.err { color: var(--err); }
+.item-status { font-size: 0.88rem; color: var(--muted); padding: 0.2rem 0; }
+.item.done .item-status { color: var(--ok); }
+.item.failed .item-status { color: var(--err); }
+.item.failed { border-color: var(--err); }
+.status-row { margin-top: 0.3rem; min-height: 1.5rem; }
 
+/* Square 44px touch target for the remove button. */
+.icon-button {
+  flex: none;
+  width: 2.75rem; height: 2.75rem;
+  margin: -0.4rem 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.icon-button:active { background: var(--track); }
+.small-button {
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0.4rem 1rem;
+  font-size: 0.95rem;
+}
+
+/* The Send button stays at the bottom of the screen with long lists. */
+.actions {
+  position: sticky;
+  bottom: 0;
+  margin: 0 -1rem;
+  padding: 0.75rem 1rem max(0.75rem, env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, transparent, var(--bg) 35%);
+}
+.actions .button { width: 100%; }
 .bar {
   height: 0.5rem;
   margin-top: 0.6rem;

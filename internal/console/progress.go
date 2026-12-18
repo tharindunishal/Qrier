@@ -33,11 +33,28 @@ type Progress struct {
 	// nil when the cursor is at the start of an empty line.
 	open *Transfer
 	now  func() time.Time // replaced in tests
+
+	batches map[string]*stats // batches in progress, by ID
+	session stats             // everything since Qrier started
+}
+
+// Batch identifies a group of files the user sent with one tap: this file
+// is number Index (1-based) of Total. The zero value means "no batch".
+type Batch struct {
+	ID           string
+	Index, Total int
+}
+
+// stats counts finished files.
+type stats struct {
+	received, failed int
+	bytes            int64 // bytes of received files
+	start            time.Time
 }
 
 // NewProgress returns a Progress that writes to out.
 func NewProgress(out io.Writer, live bool) *Progress {
-	return &Progress{out: out, live: live, now: time.Now}
+	return &Progress{out: out, live: live, now: time.Now, batches: map[string]*stats{}}
 }
 
 // Println prints a message on its own line, below any live progress line.
@@ -63,6 +80,7 @@ type Transfer struct {
 	p        *Progress
 	name     string
 	size     int64
+	batch    Batch
 	received int64
 
 	start    time.Time
@@ -76,12 +94,15 @@ type Transfer struct {
 }
 
 // Start begins showing a new file.
-func (p *Progress) Start(name string, size int64) *Transfer {
+func (p *Progress) Start(name string, size int64, batch Batch) *Transfer {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
 	now := p.now()
-	t := &Transfer{p: p, name: name, size: size, start: now, lastDraw: now, sampleTime: now}
+	if batch.ID != "" && p.batches[batch.ID] == nil {
+		p.batches[batch.ID] = &stats{start: now}
+	}
+	t := &Transfer{p: p, name: name, size: size, batch: batch, start: now, lastDraw: now, sampleTime: now}
 	if p.live {
 		t.drawLocked()
 	} else {
@@ -124,16 +145,16 @@ func (t *Transfer) Done(savedAs string) {
 	if secs := elapsed.Seconds(); secs >= 0.5 {
 		avg = fmt.Sprintf(", %s/s", units.Bytes(int64(float64(t.size)/secs)))
 	}
-	t.finish(fmt.Sprintf("✓ %s  %s  saved as %s  (%s%s)",
+	t.finish(true, fmt.Sprintf("✓ %s  %s  saved as %s  (%s%s)",
 		t.name, units.Bytes(t.size), savedAs, formatDuration(elapsed), avg))
 }
 
 // Fail ends the line with "✗ failed (reason)".
 func (t *Transfer) Fail(reason string) {
-	t.finish(fmt.Sprintf("✗ %s  %s  failed (%s)", t.name, units.Bytes(t.size), reason))
+	t.finish(false, fmt.Sprintf("✗ %s  %s  failed (%s)", t.name, units.Bytes(t.size), reason))
 }
 
-func (t *Transfer) finish(msg string) {
+func (t *Transfer) finish(ok bool, msg string) {
 	p := t.p
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -142,10 +163,82 @@ func (t *Transfer) finish(msg string) {
 		// Overwrite our own progress line with the result.
 		fmt.Fprint(p.out, "\r  "+msg+ansiClearLine+"\n")
 		p.open = nil
+	} else {
+		p.endLineLocked()
+		fmt.Fprintln(p.out, "  "+msg)
+	}
+
+	p.session.add(ok, t.size)
+	if bs := p.batches[t.batch.ID]; bs != nil {
+		bs.add(ok, t.size)
+	}
+}
+
+// EndBatch prints the summary for a batch, once the page says it's over.
+// A batch of one file needs no summary: its own line says it all.
+func (p *Progress) EndBatch(id string, total int) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	bs := p.batches[id]
+	delete(p.batches, id)
+	if total <= 1 {
 		return
 	}
+	if bs == nil { // none of its files reached us
+		bs = &stats{start: p.now()}
+	}
 	p.endLineLocked()
-	fmt.Fprintln(p.out, "  "+msg)
+	fmt.Fprintln(p.out, "  "+batchSummary(bs, total, p.now().Sub(bs.start)))
+}
+
+func (s *stats) add(ok bool, size int64) {
+	if ok {
+		s.received++
+		s.bytes += size
+	} else {
+		s.failed++
+	}
+}
+
+// batchSummary reads like "── 10 files received · 4.2 GB · 3m 12s ──", or
+// "── 9 of 10 files received · 4.1 GB · 3m 12s · 1 failed ──". Files the
+// phone never managed to send at all count as failed.
+func batchSummary(bs *stats, total int, took time.Duration) string {
+	got := plural(bs.received, "file")
+	if bs.received != total {
+		got = fmt.Sprintf("%d of %s", bs.received, plural(total, "file"))
+	}
+	msg := fmt.Sprintf("── %s received · %s · %s", got, units.Bytes(bs.bytes), formatDuration(took))
+	if failed := total - bs.received; failed > 0 {
+		msg += fmt.Sprintf(" · %d failed", failed)
+	}
+	return msg + " ──"
+}
+
+// Summary prints the totals for the whole session, for when Qrier stops.
+func (p *Progress) Summary() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.endLineLocked()
+
+	s := p.session
+	if s.received == 0 && s.failed == 0 {
+		fmt.Fprintln(p.out, "No files received.")
+		return
+	}
+	msg := fmt.Sprintf("Received %s (%s) this session.", plural(s.received, "file"), units.Bytes(s.bytes))
+	if s.failed > 0 {
+		msg += fmt.Sprintf(" %s failed.", plural(s.failed, "upload"))
+	}
+	fmt.Fprintln(p.out, msg)
+}
+
+func plural(n int, word string) string {
+	if n == 1 {
+		return "1 " + word
+	}
+	return fmt.Sprintf("%d %ss", n, word)
 }
 
 // drawLocked redraws this transfer's live line.
