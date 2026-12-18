@@ -20,8 +20,11 @@ func Listen(port int, fallback bool) (net.Listener, int, error) {
 
 	var lastErr error
 	for p := port; p < port+tries && p <= 65535; p++ {
-		// An empty host in ":8765" means "all interfaces".
-		ln, err := net.Listen("tcp", ":"+strconv.Itoa(p))
+		// "0.0.0.0" means all network interfaces. IPv4 only ("tcp4"): the
+		// URL always has an IPv4 address, and on Windows a dual-stack
+		// listener may succeed even when another program already has
+		// the port on IPv4, so the phone would reach that program instead.
+		ln, err := net.Listen("tcp4", "0.0.0.0:"+strconv.Itoa(p))
 		if err == nil {
 			return ln, p, nil
 		}

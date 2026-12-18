@@ -1,6 +1,6 @@
 // The build constraint below means "compile this file on every OS except
-// Windows". terminal_windows.go has the Windows version of enableANSI;
-// Go picks that one automatically from the _windows file name suffix.
+// Windows". terminal_windows.go has the Windows versions of these
+// functions; Go picks that file automatically from its _windows suffix.
 
 //go:build !windows
 
@@ -10,3 +10,6 @@ import "os"
 
 // enableANSI: Linux and macOS terminals understand ANSI codes already.
 func enableANSI(*os.File) bool { return true }
+
+// OwnConsole is only meaningful on Windows (see terminal_windows.go).
+func OwnConsole() bool { return false }

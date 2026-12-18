@@ -37,6 +37,7 @@ Qrier is a small, free program for Linux and Windows. Run it, scan the QR code i
 1. Download `qrier-<version>-windows-amd64.exe` from the Releases page.
 2. Double-click it, or run it from Windows Terminal, PowerShell or cmd.
 3. If Windows asks about firewall access, allow it on **Private networks**.
+4. If Windows SmartScreen says it "protected your PC" (the download isn't signed), choose **More info → Run anyway**.
 
 ## How to use
 

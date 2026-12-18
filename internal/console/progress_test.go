@@ -68,7 +68,7 @@ func TestProgressLiveThrottlesAndFinishes(t *testing.T) {
 	clock.advance(time.Second)
 	tr.Done("video (1).mp4")
 	out := sb.String()
-	if !strings.HasSuffix(out, "\n") || !strings.Contains(out, "✓ video.mp4") || !strings.Contains(out, "saved as video (1).mp4") {
+	if !strings.HasSuffix(out, "\n") || !strings.Contains(out, markOK+" video.mp4") || !strings.Contains(out, "saved as video (1).mp4") {
 		t.Errorf("final line wrong: %q", out)
 	}
 }
@@ -83,7 +83,7 @@ func TestProgressPlain(t *testing.T) {
 	if strings.ContainsAny(out, "\r\x1b") {
 		t.Errorf("plain output has control codes: %q", out)
 	}
-	if !strings.Contains(out, "Receiving a.txt") || !strings.Contains(out, "✗ a.txt  3 B  failed (connection lost)") {
+	if !strings.Contains(out, "Receiving a.txt") || !strings.Contains(out, markFail+" a.txt  3 B  failed (connection lost)") {
 		t.Errorf("unexpected output: %q", out)
 	}
 }

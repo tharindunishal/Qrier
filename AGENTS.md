@@ -38,6 +38,7 @@ Makefile              run, build, build-all, test
 - Theme (`web/static/theme.js`): loaded in `<head>` before the stylesheet so the saved choice applies before the first paint. Light/Dark set `data-theme` on `<html>`; Auto removes it and CSS follows `prefers-color-scheme`. `localStorage` access is always in try/catch. Dark colour values appear twice in `app.css` (for `[data-theme="dark"]` and for the Auto media query): change both.
 - No inline `<script>` or `style=""` in HTML: the Content-Security-Policy blocks inline scripts.
 - The server sets `Content-Type` explicitly for the page's file types (`contentTypes` in `server.go`); don't rely on the OS MIME table.
+- Windows specifics live in `internal/console/terminal_windows.go` (ANSI switch-on, double-click detection via `GetConsoleProcessList`, fallback marks for the classic console), with stubs in `terminal_other.go`. Listening uses `tcp4` so a busy IPv4 port is always detected.
 - The server reports progress through the `server.Reporter` / `server.Transfer` interfaces; `main.go` adapts `console.Progress` to them.
 - On Ctrl+C, `main` calls `Handler.BeginShutdown`, closes all connections (which makes running uploads fail and delete their `.part` files) and waits for them with `Handler.WaitUploads`.
 

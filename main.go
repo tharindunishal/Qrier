@@ -5,6 +5,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"flag"
@@ -15,6 +16,7 @@ import (
 	"net/netip"
 	"os"
 	"os/signal"
+	"runtime"
 	"strconv"
 	"syscall"
 	"time"
@@ -42,13 +44,22 @@ func main() {
 	// os.Exit skips deferred functions, so all real work happens in run()
 	// and main only turns its error into an exit code. This is a common Go
 	// pattern for CLIs.
-	if err := run(os.Args[1:]); err != nil {
-		if errors.Is(err, errBadUsage) {
-			os.Exit(2) // the flag package already printed the problem and usage
-		}
-		fmt.Fprintln(os.Stderr, "Error:", err)
-		os.Exit(1)
+	err := run(os.Args[1:])
+	if err == nil {
+		return
 	}
+	code := 2 // bad usage: the flag package already printed the problem
+	if !errors.Is(err, errBadUsage) {
+		fmt.Fprintln(os.Stderr, "Error:", err)
+		code = 1
+	}
+	// Double-clicked on Windows: the console window closes as soon as we
+	// exit, so wait for Enter, or nobody could read the error.
+	if console.OwnConsole() {
+		fmt.Fprint(os.Stderr, "\nPress Enter to close this window.")
+		bufio.NewReader(os.Stdin).ReadString('\n')
+	}
+	os.Exit(code)
 }
 
 // errBadUsage signals a command-line mistake that has already been reported.
@@ -213,6 +224,9 @@ func printBanner(out io.Writer, colour bool, url, saveDir string, wantPort, gotP
 		fmt.Fprintln(out)
 	}
 	fmt.Fprintf(out, "Saving files to: %s\n", saveDir)
+	if runtime.GOOS == "windows" {
+		fmt.Fprintln(out, "If Windows asks about firewall access, allow it on Private networks.")
+	}
 	fmt.Fprintln(out, "Press Ctrl+C to stop.")
 }
 

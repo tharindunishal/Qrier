@@ -19,6 +19,13 @@ const (
 	ansiClearLine = "\x1b[K" // erase from the cursor to the end of the line
 )
 
+// Marks at the start of a finished file's line. terminal_windows.go swaps
+// them for characters the classic Windows console can show.
+var (
+	markOK   = "✓"
+	markFail = "✗"
+)
+
 // Progress shows one line per received file. In live mode (an ANSI
 // terminal) the line is redrawn in place; otherwise plain lines are
 // printed now and then.
@@ -145,13 +152,13 @@ func (t *Transfer) Done(savedAs string) {
 	if secs := elapsed.Seconds(); secs >= 0.5 {
 		avg = fmt.Sprintf(", %s/s", units.Bytes(int64(float64(t.size)/secs)))
 	}
-	t.finish(true, fmt.Sprintf("✓ %s  %s  saved as %s  (%s%s)",
+	t.finish(true, fmt.Sprintf(markOK+" %s  %s  saved as %s  (%s%s)",
 		t.name, units.Bytes(t.size), savedAs, formatDuration(elapsed), avg))
 }
 
 // Fail ends the line with "✗ failed (reason)".
 func (t *Transfer) Fail(reason string) {
-	t.finish(false, fmt.Sprintf("✗ %s  %s  failed (%s)", t.name, units.Bytes(t.size), reason))
+	t.finish(false, fmt.Sprintf(markFail+" %s  %s  failed (%s)", t.name, units.Bytes(t.size), reason))
 }
 
 func (t *Transfer) finish(ok bool, msg string) {
