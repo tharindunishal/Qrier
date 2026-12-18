@@ -16,5 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Random 12-character access token in the URL; every request without it gets a plain 403.
 - QR code in the terminal, drawn black-on-white with a quiet zone so it scans in light and dark themes.
 - Save folder `Downloads/Qrier` (XDG download folder on Linux), created on startup.
-- Embedded placeholder upload page.
-- Graceful shutdown on Ctrl+C.
+- Single-file upload from the phone page, with progress, speed and clear error messages.
+- Uploads stream straight to a `.part` file, which is renamed only when the byte count matches the declared size and deleted on any failure.
+- Filename sanitizing (path parts, control and Windows-forbidden characters, reserved names, length limit), keeping Unicode names.
+- No overwriting: existing names get ` (1)`, ` (2)` and so on, reserved race-safely.
+- Terminal receive progress: one line per file with size, bar, percentage and speed, updated in place, or plain lines when the output isn't a terminal.
+- Graceful shutdown on Ctrl+C, aborting running uploads and deleting their `.part` files.

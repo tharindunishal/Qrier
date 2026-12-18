@@ -108,9 +108,19 @@ func run(args []string) error {
 	tok := token.New()
 	url := "http://" + net.JoinHostPort(host, strconv.Itoa(actualPort)) + "/" + tok + "/"
 
-	printBanner(os.Stdout, url, saveDir, *port, actualPort, others)
+	// Check once whether the terminal understands colours and cursor
+	// movement; the QR code and the progress lines both depend on it.
+	ansi := console.SupportsANSI(os.Stdout)
+	printBanner(os.Stdout, ansi, url, saveDir, *port, actualPort, others)
 
-	srv := server.NewHTTPServer(server.NewHandler(tok, web.Files()))
+	progress := console.NewProgress(os.Stdout, ansi)
+	handler := server.NewHandler(server.Config{
+		Token:    tok,
+		Static:   web.Files(),
+		SaveDir:  saveDir,
+		Reporter: reporter{progress},
+	})
+	srv := server.NewHTTPServer(handler)
 
 	// NotifyContext returns a context that is "cancelled" when Ctrl+C (or a
 	// termination signal) arrives. A context is Go's standard way to tell
@@ -131,16 +141,31 @@ func run(args []string) error {
 	case <-ctx.Done():
 	}
 
-	fmt.Println("\nStopping…")
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil {
-		_ = srv.Close() // didn't finish in time: drop the remaining connections
+	progress.Println("\nStopping…")
+	// Abort uploads in progress: closing their connections makes their
+	// reads fail, and each one deletes its .part file. Then wait for that
+	// cleanup to finish before exiting.
+	handler.BeginShutdown()
+	_ = srv.Close()
+	if !handler.WaitUploads(5 * time.Second) {
+		progress.Println("Some uploads did not stop in time; check the save folder for .part files.")
 	}
 	if err := <-serveErr; err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	return nil
+}
+
+// reporter connects the server to the terminal progress display.
+//
+// server.Reporter's Start method must return a server.Transfer interface,
+// while console.Progress.Start returns a concrete *console.Transfer. Go
+// method signatures must match exactly, so this small adapter converts
+// one to the other. It keeps the console package independent of the server.
+type reporter struct{ p *console.Progress }
+
+func (r reporter) Start(name string, size int64) server.Transfer {
+	return r.p.Start(name, size)
 }
 
 // chooseIP returns the address to put in the URL, plus any other candidate
@@ -165,15 +190,9 @@ func chooseIP(flagIP string) (string, []netinfo.Candidate, error) {
 	return cands[0].Addr.String(), cands[1:], nil
 }
 
-func printBanner(out io.Writer, url, saveDir string, wantPort, gotPort int, others []netinfo.Candidate) {
+func printBanner(out io.Writer, colour bool, url, saveDir string, wantPort, gotPort int, others []netinfo.Candidate) {
 	fmt.Fprintf(out, "\nQrier %s\n\n", version)
 
-	// SupportsANSI only makes sense for a real file such as os.Stdout. The
-	// "comma ok" type assertion checks whether out is one.
-	colour := false
-	if f, ok := out.(*os.File); ok {
-		colour = console.SupportsANSI(f)
-	}
 	if err := console.WriteQR(out, url, colour); err != nil {
 		fmt.Fprintln(out, "  (could not draw the QR code:", err, ")")
 	}

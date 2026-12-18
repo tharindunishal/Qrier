@@ -10,9 +10,30 @@
 </head>
 <body>
   <main>
-    <h1>Qrier</h1>
-    <p class="ok">✓ Connected to your computer</p>
-    <p class="muted">File sending is coming in the next build step.</p>
+    <header>
+      <h1>Qrier</h1>
+      <p class="muted">Send files to your computer</p>
+    </header>
+
+    <div id="alert" class="alert" role="alert" hidden></div>
+
+    <!-- No "accept" attribute: iOS then offers Photo Library, Take Photo and Choose File. -->
+    <label class="button secondary picker" id="pick-label">
+      <input type="file" id="file" class="visually-hidden">
+      <span id="pick-text">Choose a file</span>
+    </label>
+
+    <section id="item" class="item" hidden>
+      <div class="item-row">
+        <span id="item-name" class="item-name"></span>
+        <span id="item-size" class="item-size muted"></span>
+      </div>
+      <div class="bar" aria-hidden="true"><div id="item-fill" class="fill"></div></div>
+      <div id="item-status" class="item-status muted" aria-live="polite"></div>
+    </section>
+
+    <button type="button" id="send" class="button primary" disabled>Send</button>
   </main>
+  <script src="app.js"></script>
 </body>
 </html>

@@ -1,9 +1,9 @@
-// Package server is Qrier's HTTP server: it checks the access token and
-// serves the embedded upload page.
+// Package server is Qrier's HTTP server: it checks the access token, serves
+// the embedded upload page and receives uploaded files.
 //
 // URLs look like http://<ip>:<port>/<token>/ . The page loads its CSS and
-// JavaScript with relative paths, so every request carries the token
-// without any extra work in the frontend.
+// JavaScript with relative paths, and uploads to the relative URL "upload",
+// so every request carries the token without any extra work in the page.
 package server
 
 import (
@@ -11,22 +11,41 @@ import (
 	"io/fs"
 	"net/http"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/tharindunishal/qrier/internal/token"
 )
 
+// Config holds everything the Handler needs.
+type Config struct {
+	Token    string
+	Static   fs.FS    // the embedded web/ files
+	SaveDir  string   // absolute path of the folder files are saved in
+	Reporter Reporter // shows receive progress; nil means don't report
+}
+
 // Handler serves every request. It implements the http.Handler interface,
 // which has a single method, ServeHTTP. In Go a type satisfies an interface
 // just by having the right methods; there's no "implements" keyword.
 type Handler struct {
-	token  string
-	static fs.FS // the embedded web/ files
+	cfg Config
+
+	// uploads counts uploads in progress, so shutdown can wait for them to
+	// clean up their .part files. A WaitGroup is a counter you can wait on.
+	uploads sync.WaitGroup
+	// stopping is set at shutdown. atomic.Bool is safe to read and write
+	// from many goroutines at once without a mutex.
+	stopping atomic.Bool
 }
 
-// NewHandler returns a Handler that requires tok and serves files from static.
-func NewHandler(tok string, static fs.FS) *Handler {
-	return &Handler{token: tok, static: static}
+// NewHandler returns a Handler for cfg.
+func NewHandler(cfg Config) *Handler {
+	if cfg.Reporter == nil {
+		cfg.Reporter = nopReporter{}
+	}
+	return &Handler{cfg: cfg}
 }
 
 // NewHTTPServer wraps h in an http.Server with timeouts that are safe for
@@ -41,6 +60,26 @@ func NewHTTPServer(h http.Handler) *http.Server {
 	}
 }
 
+// BeginShutdown makes new uploads fail and marks running ones as stopped.
+// Call it before closing the server's connections.
+func (h *Handler) BeginShutdown() { h.stopping.Store(true) }
+
+// WaitUploads waits until running uploads have cleaned up, or until
+// timeout. It reports whether they all finished.
+func (h *Handler) WaitUploads(timeout time.Duration) bool {
+	done := make(chan struct{})
+	go func() {
+		h.uploads.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return true
+	case <-time.After(timeout):
+		return false
+	}
+}
+
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	rest, hasSlash, ok := h.checkToken(r.URL.Path)
 	if !ok {
@@ -49,13 +88,16 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	setSecurityHeaders(w)
 
-	if !hasSlash {
+	switch {
+	case !hasSlash:
 		// "/<token>" without the trailing slash: redirect, so relative
 		// links in the page resolve inside "/<token>/".
-		http.Redirect(w, r, "/"+h.token+"/", http.StatusFound)
-		return
+		http.Redirect(w, r, "/"+h.cfg.Token+"/", http.StatusFound)
+	case rest == "upload":
+		h.handleUpload(w, r)
+	default:
+		h.serveStatic(w, r, rest)
 	}
-	h.serveStatic(w, r, rest)
 }
 
 // checkToken splits "/<token>/<rest>" and checks the token. hasSlash is
@@ -66,7 +108,7 @@ func (h *Handler) checkToken(path string) (rest string, hasSlash, ok bool) {
 		return "", false, false
 	}
 	tok, rest, hasSlash := strings.Cut(path, "/")
-	if !token.Equal(tok, h.token) {
+	if !token.Equal(tok, h.cfg.Token) {
 		return "", false, false
 	}
 	return rest, hasSlash, true
@@ -89,7 +131,7 @@ func (h *Handler) serveStatic(w http.ResponseWriter, r *http.Request, name strin
 		http.NotFound(w, r)
 		return
 	}
-	f, err := h.static.Open(name)
+	f, err := h.cfg.Static.Open(name)
 	if err != nil {
 		http.NotFound(w, r)
 		return

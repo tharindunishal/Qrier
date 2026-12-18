@@ -28,7 +28,7 @@ func do(t *testing.T, method, path string) *http.Response {
 	req := httptest.NewRequest(method, "http://192.168.1.2:8765/", nil)
 	req.URL.Path = path
 	rec := httptest.NewRecorder()
-	NewHandler(testToken, testFS).ServeHTTP(rec, req)
+	NewHandler(Config{Token: testToken, Static: testFS, SaveDir: t.TempDir()}).ServeHTTP(rec, req)
 	return rec.Result()
 }
 

@@ -24,12 +24,16 @@ internal/savedir/     resolves the save folder (Downloads/Qrier, XDG on Linux)
 internal/filename/    filename sanitizing and no-overwrite (collision) naming
 internal/server/      HTTP server, token check, upload handler (stream to .part, rename)
 internal/console/     terminal QR code, receive progress lines, Windows console helpers
+internal/units/       human-readable byte sizes (same rules as the page's JS)
 web/                  frontend (HTML, CSS, vanilla JS), embedded with go:embed
 Makefile              run, build, build-all, test
 ```
 
 - The frontend is plain HTML, CSS and JavaScript with no build step. It is compiled into the binary with Go's `embed` package, so the program is a single file.
-- Each upload is one HTTP request whose body is the raw file bytes. The original filename and size travel URL-encoded in query parameters or headers. The server streams the body to a `.part` file in the save folder and renames it only when the byte count matches the declared size.
+- URLs are `http://<ip>:<port>/<token>/...`. The page uses relative URLs only, so every request carries the token. Requests without it get a plain `403 Forbidden`.
+- Each upload is one request: `POST /<token>/upload?name=<URL-encoded>&size=<bytes>` with the raw file bytes as the body. The server streams the body through a 256 KiB buffer into `<name>.<random>.part` in the save folder (`os.CreateTemp`). If the byte count matches `size`, it reserves the final name with `O_CREATE|O_EXCL` (trying `name (1)`, `name (2)`, ...) and renames the `.part` file onto it. Otherwise it deletes the `.part` file. Success returns `{"savedAs": "<final name>"}`.
+- The server reports progress through the `server.Reporter` / `server.Transfer` interfaces; `main.go` adapts `console.Progress` to them.
+- On Ctrl+C, `main` calls `Handler.BeginShutdown`, closes all connections (which makes running uploads fail and delete their `.part` files) and waits for them with `Handler.WaitUploads`.
 
 ## Commands
 
