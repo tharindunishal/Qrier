@@ -13,6 +13,7 @@
     pick: $('pick'),
     pickText: $('pick-text'),
     list: $('list'),
+    hint: $('hint'),
     actions: $('actions'),
     send: $('send'),
     alert: $('alert'),
@@ -231,6 +232,7 @@
     el.pick.hidden = !picking;
     el.pickText.textContent = items.length ? 'Add more files' : 'Choose files';
     el.actions.hidden = !picking || items.length === 0;
+    el.hint.hidden = !picking || items.length > 0;
     el.overall.hidden = state !== 'sending';
     el.keepOpen.hidden = state !== 'sending';
     el.done.hidden = state !== 'finished';
@@ -327,7 +329,7 @@
     name.className = 'item-name grow';
     name.textContent = it.file.name;
     const size = document.createElement('span');
-    size.className = 'muted small';
+    size.className = 'item-size muted small';
     size.textContent = formatBytes(it.file.size);
     const remove = document.createElement('button');
     remove.type = 'button';

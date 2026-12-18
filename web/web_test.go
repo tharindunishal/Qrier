@@ -35,7 +35,7 @@ func TestNoExternalResources(t *testing.T) {
 }
 
 func TestEmbeddedFiles(t *testing.T) {
-	for _, name := range []string{"index.html", "app.css", "app.js", "keepawake.js", "keepawake.mp4", "icon.svg"} {
+	for _, name := range []string{"index.html", "app.css", "app.js", "keepawake.js", "keepawake.mp4", "icon.svg", "theme.js"} {
 		if _, err := fs.Stat(Files(), name); err != nil {
 			t.Errorf("%s is not embedded: %v", name, err)
 		}

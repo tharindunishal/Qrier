@@ -4,8 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f6f7f9">
   <meta name="referrer" content="no-referrer">
   <title>Qrier</title>
+  <!-- Must come before the stylesheet: applies the saved theme before the first paint. -->
+  <script src="theme.js"></script>
   <!-- Relative icon path: the browser's default /favicon.ico has no token and would get a 403. -->
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="app.css">
@@ -13,7 +16,7 @@
 <body>
   <main>
     <header>
-      <h1>Qrier</h1>
+      <h1><img src="icon.svg" alt="" class="logo">Qrier</h1>
       <p class="muted">Send files to your computer</p>
     </header>
 
@@ -51,11 +54,21 @@
       <span id="pick-text">Choose files</span>
     </label>
 
+    <p id="hint" class="hint muted">Pick photos, videos or any other files. They're saved in the Qrier folder on your computer.</p>
+
     <ul id="list" class="list"></ul>
 
     <div id="actions" class="actions" hidden>
       <button type="button" id="send" class="button primary">Send</button>
     </div>
+    <footer>
+      <fieldset class="segmented">
+        <legend class="visually-hidden">Theme</legend>
+        <label><input type="radio" name="theme" value="auto"><span>Auto</span></label>
+        <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+        <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+      </fieldset>
+    </footer>
   </main>
   <script src="keepawake.js"></script>
   <script src="app.js"></script>
