@@ -143,3 +143,27 @@ func TestSummaryNothingReceived(t *testing.T) {
 		t.Errorf("got %q", sb.String())
 	}
 }
+
+func TestFormatDuration(t *testing.T) {
+	tests := map[time.Duration]string{
+		300 * time.Millisecond:                       "<1s",
+		42 * time.Second:                             "42s",
+		3*time.Minute + 7*time.Second:                "3m 07s",
+		2*time.Hour + 5*time.Minute + 59*time.Second: "2h 05m",
+	}
+	for d, want := range tests {
+		if got := formatDuration(d); got != want {
+			t.Errorf("formatDuration(%v) = %q, want %q", d, got, want)
+		}
+	}
+}
+
+func TestPrintlnEndsLiveLine(t *testing.T) {
+	var sb strings.Builder
+	p := NewProgress(&sb, true)
+	p.Start("a.bin", 10, Batch{})
+	p.Println("Stopping…")
+	if !strings.Contains(sb.String(), "\x1b[K\nStopping…\n") {
+		t.Errorf("message not on its own line: %q", sb.String())
+	}
+}

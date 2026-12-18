@@ -241,4 +241,6 @@ func printUsage(fs *flag.FlagSet) {
 	fmt.Fprintln(out, "  --ip <address>    LAN IP address to use in the QR code (default: auto-detect)")
 	fmt.Fprintln(out, "  --version         print the version and exit")
 	fmt.Fprintln(out, "  --help            show this help")
+	fmt.Fprintln(out)
+	fmt.Fprintln(out, "Files are saved in the Qrier folder inside your Downloads folder.")
 }

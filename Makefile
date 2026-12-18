@@ -2,7 +2,7 @@
 #
 #   make run        run from source (pass flags with ARGS="--port 9000")
 #   make build      build ./qrier for this machine
-#   make build-all  cross-compile release binaries into dist/
+#   make build-all  cross-compile release binaries (plus license files) into dist/
 #   make test       run the unit tests
 
 BINARY  := qrier
@@ -43,6 +43,8 @@ build-all:
 		echo "building $$out"; \
 		GOOS=$$os GOARCH=$$arch go build -trimpath -ldflags "$(LDFLAGS)" -o "$$out" . || exit 1; \
 	done
+	@# The licenses of bundled third-party code must ship with the binaries.
+	@cp LICENSE THIRD_PARTY_NOTICES.md README.md $(DIST)/
 
 test:
 	go test ./...

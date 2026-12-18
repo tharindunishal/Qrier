@@ -3,5 +3,6 @@
 ## Claude Code notes
 
 - All project guidance lives in AGENTS.md (imported above). Update that file, not this one, unless a note applies only to Claude Code.
-- Before committing, run `gofmt -l .`, `go vet ./...` and `make test`.
-- After each build step, give the maintainer a short summary of what was built and any Go concepts worth knowing.
+- Before committing, run `gofmt -l .`, `go vet ./...`, `GOOS=windows go vet ./...` (Windows-only files aren't checked otherwise) and `make test`. If `make` isn't installed, `go test ./...` is the same.
+- After a change, give the maintainer a short summary of what changed and any Go concepts worth knowing.
+- Never claim Windows or Android behaviour works unless the maintainer has tested it on a device (see "Real-device testing status" in AGENTS.md).

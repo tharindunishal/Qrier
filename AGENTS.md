@@ -14,10 +14,8 @@ v1 is upload-only: there is no downloading, no file listing and no other file ac
 
 ## Architecture and folder structure
 
-The layout below is the plan for v1; folders are added as the build steps reach them.
-
 ```
-main.go               CLI flags, startup output, wiring, shutdown
+main.go               CLI flags, startup output, wiring, shutdown, Windows double-click pause
 internal/netinfo/     LAN IPv4 detection and network interface filtering
 internal/token/       random access token generation and comparison
 internal/savedir/     resolves the save folder (Downloads/Qrier, XDG on Linux)
@@ -26,8 +24,8 @@ internal/server/      HTTP server, token check, upload handler (stream to .part,
 internal/console/     terminal QR code, receive progress lines, Windows console helpers
 internal/units/       human-readable byte sizes (same rules as the page's JS)
 web/static/           frontend (HTML, CSS, vanilla JS, keep-awake video), embedded with go:embed
-web/third_party/      licenses of vendored third-party files (not served)
 Makefile              run, build, build-all, test
+THIRD_PARTY_NOTICES.md  licenses of bundled third-party code (rsc.io/qr, NoSleep.js video, Go stdlib)
 ```
 
 - The frontend is plain HTML, CSS and JavaScript with no build step. It is compiled into the binary with Go's `embed` package, so the program is a single file.
@@ -54,7 +52,23 @@ go vet ./...                  # static checks
 gofmt -l .                    # must print nothing
 ```
 
-The version string is injected at link time (`-X main.version=...`) from `git describe`. `qrier --version` prints it.
+The version string is injected at link time (`-X main.version=...`) from `git describe`, so tag releases as `vX.Y.Z`. `qrier --version` prints it.
+
+## Testing
+
+- Unit tests sit next to the code (`*_test.go`) and are table-driven. Run `make test`.
+- `internal/server` tests cover the hard constraints: token checks, path traversal, size mismatch, dropped connections, race-safe naming, shutdown deleting `.part` files over real TCP (`shutdown_test.go`), and the server timeout settings. If you change upload code, these must still pass; don't weaken them.
+- `web/web_test.go` fails if a page file references an external URL.
+- The race detector (`go test -race`) needs cgo and a C compiler.
+- The phone page has no automated tests in the repo. Check UI changes in a real phone browser, or at least a mobile-sized browser window.
+
+## Real-device testing status
+
+As of 0.1.0:
+
+- **Tested:** iPhone (iOS Safari) with Ubuntu, covering scanning, single and multi-file uploads, large files, retry, keep-awake and themes.
+- **Not tested:** Windows has never been run on a real Windows PC. The double-click pause, firewall hint, console rendering (cmd, PowerShell, Windows Terminal), √/× marks and closing with the X button are all unverified. Android Chrome and the iOS HEIC→JPEG behaviour described in the README are unverified too.
+- Don't describe untested platforms as working. When the maintainer reports results, update this section and the README's "Testing status".
 
 ## Hard constraints
 
@@ -77,8 +91,8 @@ Also:
 ## Dependencies
 
 - Prefer the Go standard library.
-- The only planned third-party Go dependency is a terminal QR code library with a permissive license.
-- **Ask the maintainer before adding any other dependency**, Go or JavaScript. Vendored third-party code must be credited in the README.
+- Current third-party code: `rsc.io/qr` (BSD-3-Clause; only `qr`, `coding` and `gf256` are compiled in) and NoSleep.js's video file `web/static/keepawake.mp4` (MIT).
+- **Ask the maintainer before adding any other dependency**, Go or JavaScript. Vendored or bundled third-party code must be credited in the README and its license added to `THIRD_PARTY_NOTICES.md`.
 
 ## Coding conventions
 
