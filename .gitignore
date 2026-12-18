@@ -1,0 +1,22 @@
+# Build outputs
+/qrier
+/qrier.exe
+/dist/
+*.exe
+*.test
+*.out
+coverage.*
+
+# Leftover partial uploads from manual testing
+*.part
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*~
+
+# Editors
+.idea/
+.vscode/
+*.swp

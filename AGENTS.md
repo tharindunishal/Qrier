@@ -1,0 +1,86 @@
+# AGENTS.md
+
+Guidance for AI coding agents (Claude Code, Copilot, and others) working on Qrier.
+
+## Project purpose
+
+Qrier sends files from a phone (iPhone or Android) to a computer (Linux or Windows) over the local Wi-Fi network. The computer runs a small Go program, `qrier`, from the terminal. The phone needs only its web browser, with no app to install.
+
+1. The user runs `qrier`. It prints a QR code and a URL that carries a random access token.
+2. The phone scans the QR code and opens the upload page.
+3. The user picks files and taps Send. Files upload one at a time and are saved to `Downloads/Qrier`.
+
+v1 is upload-only: there is no downloading, no file listing and no other file access.
+
+## Architecture and folder structure
+
+The layout below is the plan for v1; folders are added as the build steps reach them.
+
+```
+main.go               CLI flags, startup output, wiring, shutdown
+internal/netinfo/     LAN IPv4 detection and network interface filtering
+internal/token/       random access token generation and comparison
+internal/savedir/     resolves the save folder (Downloads/Qrier, XDG on Linux)
+internal/filename/    filename sanitizing and no-overwrite (collision) naming
+internal/server/      HTTP server, token check, upload handler (stream to .part, rename)
+internal/console/     terminal QR code, receive progress lines, Windows console helpers
+web/                  frontend (HTML, CSS, vanilla JS), embedded with go:embed
+Makefile              run, build, build-all, test
+```
+
+- The frontend is plain HTML, CSS and JavaScript with no build step. It is compiled into the binary with Go's `embed` package, so the program is a single file.
+- Each upload is one HTTP request whose body is the raw file bytes. The original filename and size travel URL-encoded in query parameters or headers. The server streams the body to a `.part` file in the save folder and renames it only when the byte count matches the declared size.
+
+## Commands
+
+```sh
+make run                      # run from source
+make run ARGS="--port 9000"   # run with flags
+make build                    # ./qrier for this machine
+make build-all                # dist/ binaries: linux/amd64, linux/arm64, windows/amd64
+make test                     # go test ./...
+go vet ./...                  # static checks
+gofmt -l .                    # must print nothing
+```
+
+The version string is injected at link time (`-X main.version=...`) from `git describe`. `qrier --version` prints it.
+
+## Hard constraints
+
+Never break these.
+
+1. **Single executable.** `make build-all` produces one self-contained binary per platform, built with `CGO_ENABLED=0`. Cross-compiling from Ubuntu must work.
+2. **Plain HTTP only.** The page is served over `http://<LAN-IP>:<port>`, with no HTTPS and no self-signed certificates. The browser treats it as a non-secure context, so do not depend on any API that requires a secure context (Screen Wake Lock, `crypto.randomUUID`, service workers, Clipboard write and so on). If one is used at all, feature-detect it and never rely on it.
+3. **Stream uploads straight to disk.** Never hold a whole file in memory; multi-GB videos must work. Send each file as the raw request body, not a buffered multipart form.
+4. **No half-files.** Write to a temporary `.part` file in the save folder. Rename it to the final name only when the received byte count matches the declared size. On failure, size mismatch, cancel or shutdown, delete the `.part` file.
+5. **Server timeouts must not kill long uploads.** Use `ReadHeaderTimeout` and `IdleTimeout`, but no overall `ReadTimeout` or `WriteTimeout` that would cut off a multi-GB upload.
+6. **Cross-platform code.** Use `path/filepath` and the standard library for OS differences. No shell calls (`os/exec`).
+7. **Scope.** Build only what the v1 spec describes. Ask before adding features.
+
+Also:
+
+- **No external resources in the page.** No CDNs, external fonts, analytics or remote images. The page must work on a LAN with no internet.
+- **Security.** Every request, including the page itself, needs the valid token. Anything else gets a plain `403` that reveals nothing. Files can only be written inside the save folder.
+- **Browsers.** The page must work in iOS Safari 16+ and Android Chrome. Uploads use `XMLHttpRequest`, because `fetch` has no upload progress events.
+
+## Dependencies
+
+- Prefer the Go standard library.
+- The only planned third-party Go dependency is a terminal QR code library with a permissive license.
+- **Ask the maintainer before adding any other dependency**, Go or JavaScript. Vendored third-party code must be credited in the README.
+
+## Coding conventions
+
+- Run `gofmt` on all Go code; `go vet ./...` must pass.
+- The maintainer is an experienced PHP/Laravel developer who is new to Go. Keep code readable, and comment non-obvious Go patterns (goroutines, channels, `defer`, interfaces, `context`, `embed`, build tags).
+- Return errors with context (`fmt.Errorf("create save folder: %w", err)`) rather than panicking. Only `main` decides how to show an error and exit.
+- Keep pure logic (sanitizing, collision naming, interface filtering, token checks) in small functions with table-driven unit tests next to them (`*_test.go`).
+- Put Windows-only and Unix-only code in files with build constraints (`_windows.go`, `_unix.go`, or `//go:build`) rather than runtime `if` chains where the code would not compile on the other OS.
+- Frontend: vanilla JS, no frameworks or transpiling. Mobile-first, large touch targets.
+- Commit messages: short imperative subject line, with a body when the reason isn't obvious.
+
+## Working rules
+
+- **Ask before adding features or dependencies.** If something seems missing from the spec, ask instead of building it.
+- Do not `git push`; the maintainer manages the remote.
+- Keep `CHANGELOG.md` (Keep a Changelog format) up to date under `Unreleased`.
