@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- README: a note at the top of "Download and run" saying there are no ready-made downloads yet, with `go install` and build-from-source instructions and how to ask the maintainer for a ready-to-run version.
+
 ## [0.1.1] - 2026-12-18
 
 ### Added

@@ -23,6 +23,16 @@ Qrier is a small, free program for Linux and Windows. Run it, and it shows a QR 
 
 ## Download and run
 
+> **No ready-made downloads yet.** Until the first release with downloads is published, either [build Qrier from source](#build-from-source) or, if you have [Go](https://go.dev/dl/) installed, run:
+>
+> ```sh
+> go install github.com/tharindunishal/qrier@latest
+> ```
+>
+> Not a programmer? Contact the maintainer by [opening an issue](https://github.com/tharindunishal/Qrier/issues) and ask for a ready-to-run version for your computer.
+>
+> The steps below are for when downloads are available on the Releases page.
+
 ### Linux
 
 1. Download `qrier-<version>-linux-amd64` from the Releases page (or `linux-arm64` for ARM computers such as a Raspberry Pi).
