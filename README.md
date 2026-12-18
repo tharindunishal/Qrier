@@ -152,7 +152,7 @@ make test         # run the tests
 
 `make build-all` works from Linux for all three platforms; no C compiler is needed. It also copies `LICENSE`, `THIRD_PARTY_NOTICES.md` and this README into `dist/`. Include them with any binaries you share.
 
-The version comes from the latest git tag (for example `v0.1.0`). `qrier --version` prints it.
+The version comes from the latest git tag (for example `v0.1.0`). `qrier --version` prints it. This also works for programs installed with `go install`; only `go run` shows `dev`.
 
 ## Contributing
 

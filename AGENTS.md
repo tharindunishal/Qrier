@@ -52,7 +52,7 @@ go vet ./...                  # static checks
 gofmt -l .                    # must print nothing
 ```
 
-The version string is injected at link time (`-X main.version=...`) from `git describe`, so tag releases as `vX.Y.Z`. `qrier --version` prints it.
+The version string is injected at link time (`-X main.version=...`) from `git describe`, so tag releases as `vX.Y.Z`. `qrier --version` prints it. Builds that skip the Makefile (`go install ...@vX.Y.Z`, plain `go build`) fall back to the module version Go records in the binary (`resolveVersion` in `main.go`); `go run` shows `dev`.
 
 ## Testing
 

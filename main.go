@@ -17,7 +17,9 @@ import (
 	"os"
 	"os/signal"
 	"runtime"
+	"runtime/debug"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -34,8 +36,30 @@ import (
 //	go build -ldflags "-X main.version=0.1.0"
 //
 // "-X" can only set package-level string variables, which is why this is a
-// var and not a const. Plain `go run .` leaves it as "dev".
+// var and not a const. Builds that skip the Makefile (go install, go build)
+// leave it as "dev"; main then asks resolveVersion for a better answer.
 var version = "dev"
+
+// resolveVersion picks the version to show. linked is the value set by
+// -ldflags (or "dev"); module is the version Go recorded for the main
+// module when it built the binary (see main).
+//
+//   - The Makefile's value always wins.
+//   - `go install github.com/tharindunishal/qrier@v0.1.0` records "v0.1.0".
+//   - `go build` in a git checkout records the tag, or a pseudo-version such
+//     as "v0.1.1-0.20261218095355-a5cac6a7dcdb" for commits after a tag.
+//   - `go run` and builds outside git record "(devel)" or nothing: keep "dev".
+//
+// The leading "v" is dropped to match the Makefile's output ("0.1.0").
+func resolveVersion(linked, module string) string {
+	if linked != "dev" {
+		return linked
+	}
+	if module == "" || module == "(devel)" {
+		return "dev"
+	}
+	return strings.TrimPrefix(module, "v")
+}
 
 // defaultPort is the first port Qrier tries to listen on.
 const defaultPort = 8765
@@ -44,6 +68,14 @@ func main() {
 	// os.Exit skips deferred functions, so all real work happens in run()
 	// and main only turns its error into an exit code. This is a common Go
 	// pattern for CLIs.
+
+	// debug.ReadBuildInfo returns what the Go toolchain embedded in this
+	// binary when it was built, including the main module's version. ok is
+	// false only in binaries built without module support.
+	if info, ok := debug.ReadBuildInfo(); ok {
+		version = resolveVersion(version, info.Main.Version)
+	}
+
 	err := run(os.Args[1:])
 	if err == nil {
 		return

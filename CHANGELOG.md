@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Documentation for planned macOS support (README macOS sections, the macOS to-do list in AGENTS.md). No Mac binaries are built yet, and nothing has been tested on a Mac.
 - `GOOS=darwin go vet ./...` in the pre-commit checks.
 
+### Fixed
+
+- `qrier --version` printed `dev` when installed with `go install` or built with plain `go build`. It now shows the version Go records in the binary.
+
 ## [0.1.0] - 2026-12-18
 
 First release.

@@ -47,3 +47,22 @@ func TestChooseIPFlag(t *testing.T) {
 		t.Errorf("got %q %v %v", host, others, err)
 	}
 }
+
+func TestResolveVersion(t *testing.T) {
+	tests := []struct {
+		name, linked, module, want string
+	}{
+		{"makefile wins", "0.1.0", "v9.9.9", "0.1.0"},
+		{"makefile dirty build", "0.1.0-1-ga5cac6a-dirty", "(devel)", "0.1.0-1-ga5cac6a-dirty"},
+		{"go install at a tag", "dev", "v0.1.0", "0.1.0"},
+		{"go build after a tag", "dev", "v0.1.1-0.20261218095355-a5cac6a7dcdb", "0.1.1-0.20261218095355-a5cac6a7dcdb"},
+		{"go build with local changes", "dev", "v0.1.0+dirty", "0.1.0+dirty"},
+		{"go run", "dev", "(devel)", "dev"},
+		{"no module version", "dev", "", "dev"},
+	}
+	for _, tt := range tests {
+		if got := resolveVersion(tt.linked, tt.module); got != tt.want {
+			t.Errorf("%s: resolveVersion(%q, %q) = %q, want %q", tt.name, tt.linked, tt.module, got, tt.want)
+		}
+	}
+}
